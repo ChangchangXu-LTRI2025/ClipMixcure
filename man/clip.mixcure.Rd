@@ -7,7 +7,9 @@ Combined likelihood profile inference for mixture cure models under multiple imp
 This function implements the combination of likelihood profiles (CLIP) method described in Xu et al (2024) for mixture cure model. This method is useful for computing confidence intervals for parameters after multiple imputation of data sets, if the normality assumption on parameter estimates and consequently the validity of applying Rubin’s rules (pooling of variances) is in doubt. The assumption on approximating endpoints of confidence intervals and performing hypothesis tests follow the same idea as paper by Heinze (2013). The default confidence level of the combined/posterior profile distribution is equal to the values specified in the argument ci.level (usually 0.025 and 0.975). The function also accomodates two alternative endpoint estimations by Firth type penalized likelihood (Xu & Bull (2023)) and maximum likelihood.
 }
 \usage{
-clip.mixcure(obj = NULL, variable = NULL, pl = F, ci.level = c(0.025, 0.975), pvalue = TRUE, bound.lo = NULL, bound.up = NULL, iternum = 20)
+clip.mixcure(obj = NULL, variable = NULL, pl = F,
+  ci.level = c(0.025, 0.975), pvalue = TRUE, bound.lo = NULL,
+  bound.up = NULL, iternum = 20, cure_only = NULL, latency_only = NULL)
 }
 %- maybe also 'usage' for other objects documented here.
 \arguments{
@@ -15,10 +17,14 @@ clip.mixcure(obj = NULL, variable = NULL, pl = F, ci.level = c(0.025, 0.975), pv
 The result of analysis of a mice (multiply imputed) object via with(data=, mixcure.penal.mi())
 }
   \item{variable}{
-The variables for which confidence intervals need be computed. If missing, confidence intervals for all variables will be computed.
+The coefficients for which confidence intervals are computed. For a
+component-specific fit, use names in the fitted object's \code{terms}, such
+as \code{"cure.age"} or \code{"surv.stageII"}. By default all retained
+regression coefficients are profiled.
 }
   \item{pl}{
-Whether Firth-type penalized likelihood is applied for point estimation.
+Whether Firth-type penalized likelihood is used for profiling. If omitted
+for a component-specific fit, the setting is taken from that fit.
 }
   \item{ci.level}{
 The two confidence levels for the endpoints of the confidence interval.
@@ -37,13 +43,20 @@ problems are encountered.
   \item{iternum}{
 Limit for iteration number for calculating confidence interval.
 }
+  \item{cure_only, latency_only}{Optional formula term names to retain only in
+  the log odds of cure or only in the log hazard, respectively. They must
+  agree with the component assignments of a component-specific fit. If
+  supplied for an unrestricted fit, the completed datasets are refitted with
+  the specified assignments before constructing the intervals.}
 }
 \details{
 Require 'mice' package.
 For each confidence limit, this function performs a binary search to evaluate the combined posterior, which is obtained by first transforming the imputed-data likelihood profiles into cumulative distribution functions (CDFs), and then averaging the CDFs to obtain the CDF of the posterior, see Xu(2024) and Heinze(2013).
 }
 \value{
-
+A matrix of coefficient estimates, exponentiated estimates, p-values and
+confidence limits. For a component-specific model, only retained coefficients
+are eligible for profiling.
 }
 \references{
 Heinze G, Ploner M, Beyea J. Confidence intervals after multiple imputation: Combining profile likelihood information from logistic regressions. Statistics in Medicine 2013; 32: 5062–5076.

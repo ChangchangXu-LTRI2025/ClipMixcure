@@ -16,7 +16,20 @@
 #' @noRd
 #' @export
 clip.mixcure <- function (obj = NULL, variable = NULL, pl =F , ci.level = c(0.025, 0.975),
-                           pvalue = TRUE, bound.lo = NULL, bound.up = NULL, iternum=20) {
+                           pvalue = TRUE, bound.lo = NULL, bound.up = NULL, iternum=20,
+                           cure_only = NULL, latency_only = NULL) {
+
+  fits <- obj$analyses
+  if (length(fits) && !is.null(fits[[1L]]$profile_model)) {
+    if ((!missing(cure_only) && !setequal(cure_only, fits[[1L]]$cure_only)) ||
+        (!missing(latency_only) && !setequal(latency_only, fits[[1L]]$latency_only))) {
+      stop("Refit the imputed datasets before changing their component assignments.",
+           call. = FALSE)
+    }
+    if (missing(pl)) pl <- fits[[1L]]$profile_penalized
+    return(clip_component_pool(fits, variable, pl, ci.level, pvalue,
+                               bound.lo, bound.up, iternum))
+  }
 
   if (!requireNamespace("mice", quietly = TRUE)) {
     stop("clip.mixcure(): package 'mice' is required.", call. = FALSE)
@@ -47,18 +60,23 @@ clip.mixcure <- function (obj = NULL, variable = NULL, pl =F , ci.level = c(0.02
 
   data <- lapply(seq_len(nimp), function(x) mice::complete(data.imp, action = x))
 
-  fits <- obj$analyses
-
   ## 3) Recover formula robustly (do NOT parse obj$call$expr; it contains local 'fml')
   formula <- attr(obj, "model_formula", exact = TRUE)
-  if (!inherits(formula, "formula")) {
-    formula <- tryCatch(stats::formula(fits[[1]]), error = function(e) NULL)
+  if (!inherits(formula, "formula") || !is.call(formula)) {
+    formula <- tryCatch(eval(fits[[1]]$call$formula, envir = parent.frame()),
+                        error = function(e) NULL)
   }
-  if (!inherits(formula, "formula") && !is.null(fits[[1]]$call$formula)) {
-    formula <- fits[[1]]$call$formula
-  }
-  if (!inherits(formula, "formula")) {
+  if (!inherits(formula, "formula") || !is.call(formula)) {
     stop("clip.mixcure(): could not recover model formula.", call. = FALSE)
+  }
+
+  if (length(cure_only) || length(latency_only)) {
+    selected <- lapply(seq_along(data), function(i) {
+      mixcure.penal.mi(formula, data[[i]], init = unname(fits[[i]]$coefficients),
+                       pl = pl, cure_only = cure_only, latency_only = latency_only)
+    })
+    return(clip_component_pool(selected, variable, pl, ci.level, pvalue,
+                               bound.lo, bound.up, iternum))
   }
 
 

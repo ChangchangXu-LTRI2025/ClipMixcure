@@ -11,8 +11,29 @@
 #'
 #' @noRd
 #' @export
-mixcure.clip.pdf <- function (formula, data, pl, iterlim = 200, pos, b, beta = NULL, loglik = NULL)
+mixcure.clip.pdf <- function (formula, data, pl, iterlim = 200, pos, b,
+                              beta = NULL, loglik = NULL, cure_only = NULL,
+                              latency_only = NULL)
 {
+  if (length(cure_only) || length(latency_only)) {
+    model <- mixcuref::mixcure_profile_model(formula, data, init = beta,
+                                             cure_only = cure_only,
+                                             latency_only = latency_only)
+    term <- if (is.character(pos)) clip_parameter_names(pos) else names(model$init)[pos]
+    if (length(term) != 1L || is.na(term) || !term %in% names(model$init)) {
+      stop("'pos' must identify one retained coefficient.", call. = FALSE)
+    }
+    if (is.null(beta) || is.null(loglik)) {
+      full <- mixcuref::mixcure_profile_fit(model, pl = pl, iterlim = iterlim,
+                                            hessian = FALSE)
+      beta <- full$estimate
+      loglik <- -full$minimum
+    } else {
+      beta <- model$init
+    }
+    return(clip_profile_point(model, beta, loglik, term, b, pl, iterlim))
+  }
+
   require(splines)
   require(survival)
   require(abind)

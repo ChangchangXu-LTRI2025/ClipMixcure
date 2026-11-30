@@ -10,6 +10,7 @@ Encoding: UTF-8
 LazyData: true
 Packaged: 2025-06-17 04:03:33 UTC; xucc8
 Depends: R (>= 3.5.0)
+Imports: mixcuref
 Suggests: 
     rmarkdown,
     knitr

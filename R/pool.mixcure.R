@@ -16,13 +16,19 @@ pool.mixcure<-function (object)
     warning("Number of multiple imputations m = 1. No pooling done.")
     return(fa)
   } else {
+  selected <- !is.null(fa$profile_model)
+  coefficient_names <- names(fa$coefficients)
   var.length<-length(object$analyses[[1]]$coefficients)
   N<-var.length*2*m
   data.array <- array(rep(0,N), dim=c(var.length,2,m))
   for (i in 1:m) {
-  data.array[,1,i] <- c(object$analyses[[i]]$coefficients)    #coefficients matrix is coef;
- # data.array[,2,i] <- sqrt(diag(solve(object$analyses[[i]]$cov)))    # se;
-  data.array[,2,i] <- diag(object$analyses[[i]]$cov)  # var;
+    fit <- object$analyses[[i]]
+    if (selected && !setequal(coefficient_names, names(fit$coefficients))) {
+      stop("Rubin pooling requires the same retained coefficients in every fit.", call. = FALSE)
+    }
+    order <- if (selected) match(coefficient_names, names(fit$coefficients)) else seq_len(var.length)
+    data.array[,1,i] <- fit$coefficients[order]
+    data.array[,2,i] <- diag(fit$cov)[order]
 
   }
   out.table          <- matrix(rep(0,var.length*2),ncol=2)
@@ -40,6 +46,7 @@ pool.mixcure<-function (object)
   rownames(results)  <- names(object$analyses[[1]]$coefficients)
   colnames(results)  <- c("coef","exp(coef)","se","z","p(z)","LCI95%","UCI95%")
 
+  if (selected) results <- as.data.frame(results, optional = TRUE)
   class(results) <- c("mipo", "data.frame")
 
   return(results)
