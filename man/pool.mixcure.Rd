@@ -28,6 +28,9 @@ The pool.mixcure() function averages the estimates of the complete data model, c
 4. Fraction of missing information fmi.
 
 The details please refer to pool() under 'mice' package.
+
+For component-specific fits, pooling matches coefficients by their retained
+component names across completed datasets.
 }
 \value{
 An object of class mipo, which stands for 'multiple imputation pooled outcome'.

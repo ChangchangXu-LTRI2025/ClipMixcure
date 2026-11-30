@@ -7,19 +7,34 @@ Parameter estimation of mixture cure model for multiply imputed data
 Parameter estimation of MC model for mids object, via a nonlinear minimization function ('nlm'), which utilizes a newton-type algorithm for optimization of all parameters. Optimization is based on either the usual likelihood or the Firth-type penalized likelihood (FT-PL).
 }
 \usage{
-mixcure.penal.mi(object)
+mixcure.penal.mi(formula, data, init, pl, iterlim = 200,
+  cure_only = NULL, latency_only = NULL)
 }
 %- maybe also 'usage' for other objects documented here.
 \arguments{
-  \item{object}{
-A mids object from mice().
-}
+  \item{formula}{A shared right-censored \code{Surv()} formula.}
+  \item{data}{A completed data frame. It can be omitted inside \code{with(mids, ...)}.}
+  \item{init}{Initial values for the incidence coefficients, latency coefficients,
+  and Weibull shape, in that order. Component-specific fits accept either the
+  full shared-model vector or the vector of retained parameters, and use
+  defaults when omitted.}
+  \item{pl}{Use the Firth-type penalized likelihood if \code{TRUE}.}
+  \item{iterlim}{Maximum number of iterations per optimization.}
+  \item{cure_only, latency_only}{Character vectors of formula terms to retain
+  only in the log odds of cure or only in the log hazard among susceptible
+  individuals, respectively. Other terms occur in both components. A factor or
+  interaction term selects all its design-matrix columns.}
 }
 \details{
-Refers to mixcure.penal.est() in 'mixcuref'.
+For component-specific fits, each likelihood-ratio test sets one retained
+regression coefficient to zero and refits the other parameters. The penalty,
+when requested, uses the information matrix of the specified model in both
+fits.
 }
 \value{
-Refers to mixcure.penal.est() in 'mixcuref'.
+A \code{mixcure} object with coefficients, covariance, Wald bounds, and
+full and reduced log likelihoods. Component-specific fits include the named
+coefficient tests in \code{lrt} and retain the model for CLIP pooling.
 }
 \references{
 Xu C, Bull SB. Penalized maximum likelihood inference under the mixture cure model in sparse data. Statistics in Medicine 2023; 42: 2134–2161.
