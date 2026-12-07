@@ -77,32 +77,26 @@ Changchang Xu
 %% ~~objects to See Also as \code{\link{help}}, ~~~
 }
 \examples{
-# Low event rate, 5 variable
-data(ANNbcBMdat5_miss)
-library(mice)
+data(Simdata_6var_miss, package = "ClipMixcure")
 
-  imp20 <- mice(ANNbcBMdat5_miss, m=20, maxit = 20, seed = 24415, print=FALSE) #20 times imputation
-  data20 <- complete(imp20, action = "long", include = TRUE)
-  #note labER 0-positive
-  data20$TN<-factor(with(data20,
-                         ifelse((Her2=="1" & ER == 2 & PR == 2),"2","1")))
-  data20$LuminalA<-factor(with(data20,
-                               ifelse((Her2=="1" & (ER == 1 | PR == 1) & KI67 == 1),"2","1")))
-  data20$LuminalB<-factor(with(data20,
-                               ifelse((Her2=="1" & (ER == 1 | PR == 1) & KI67 == 2),"2","1")))
-  imp20sub <- as.mids(data20)
+# Impute Subtype_1 for a model with one subtype indicator.
+simdata <- Simdata_6var_miss[c("Time", "CENS", "Subtype_1", "Clinical_factor_2")]
+imp <- mice::mice(simdata, m = 3, maxit = 5, seed = 24415, printFlag = FALSE)
 
- # CLIP inference for maximum likelihood estimation
+fit_ml <- with(
+  imp,
+  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
+                  pl = FALSE, latency_only = "Clinical_factor_2")
+)
+fit_ple <- with(
+  imp,
+  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
+                  pl = TRUE, latency_only = "Clinical_factor_2")
+)
 
- mixcure.all20<- with(data=imp20sub, mixcure.penal.mi(Surv(Time,CENS==1)~ Her2 + LuminalA + TN + MENS0 + TUMCT, init=c(2, rep(0.1,5),-10,rep(0.1,5),1), pl=F))
-
- out.clip.mod <- clip.mixcure(obj=mixcure.all20, pl=F)
-
- # CLIP inference for Firth type penalized likelihood estimation
-
- mixcure.all20.penal<- with(data=imp20sub, mixcure.penal.mi(Surv(Time,CENS==1)~ Her2 + LuminalA + TN + MENS0 + TUMCT, init=c(2, rep(0.1,5),-10,rep(0.1,5),1), pl=T))
-
- out.clip.mod.penal <- clip.mixcure(obj=mixcure.all20, pl=T)
+# Combine the profiles for the subtype coefficient in the cure component.
+clip.mixcure(fit_ml, variable = "cure.Subtype_11")
+clip.mixcure(fit_ple, variable = "cure.Subtype_11")
 }
 % Add one or more standard keywords, see file 'KEYWORDS' in the
 % R documentation directory (show via RShowDoc("KEYWORDS")):

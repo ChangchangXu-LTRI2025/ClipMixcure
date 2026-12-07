@@ -52,31 +52,26 @@ Changchang Xu
 %% ~~objects to See Also as \code{\link{help}}, ~~~
 }
 \examples{
+data(Simdata_6var_miss, package = "ClipMixcure")
 
-data(ANNbcBMdat5_miss)
-library(mice)
+# Impute Subtype_1 for a model with one subtype indicator.
+simdata <- Simdata_6var_miss[c("Time", "CENS", "Subtype_1", "Clinical_factor_2")]
+imp <- mice::mice(simdata, m = 3, maxit = 5, seed = 24415, printFlag = FALSE)
 
-  imp20 <- mice(ANNbcBMdat5_miss, m=20, maxit = 20, seed = 24415, print=FALSE) #20 times imputation
-  data20 <- complete(imp20, action = "long", include = TRUE)
-  #note labER 0-positive
-  data20$TN<-factor(with(data20,
-                         ifelse((Her2=="1" & ER == 2 & PR == 2),"2","1")))
-  data20$LuminalA<-factor(with(data20,
-                               ifelse((Her2=="1" & (ER == 1 | PR == 1) & KI67 == 1),"2","1")))
-  data20$LuminalB<-factor(with(data20,
-                               ifelse((Her2=="1" & (ER == 1 | PR == 1) & KI67 == 2),"2","1")))
-  imp20sub <- as.mids(data20)
+fit_ml <- with(
+  imp,
+  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
+                  pl = FALSE, latency_only = "Clinical_factor_2")
+)
+fit_ple <- with(
+  imp,
+  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
+                  pl = TRUE, latency_only = "Clinical_factor_2")
+)
 
- # CLIP inference for maximum likelihood estimation
-
- mixcure.all20<- with(data=imp20sub, mixcure.penal.mi(Surv(Time,CENS==1)~ Her2 + LuminalA + TN + MENS0 + TUMCT, init=c(2, rep(0.1,5),-10,rep(0.1,5),1), pl=F))
-
-out.RR.mod <- pool.mixcure(mixcure.all20)
-
- mixcure.all20.penal<- with(data=imp20sub, mixcure.penal.mi(Surv(Time,CENS==1)~ Her2 + LuminalA + TN + MENS0 + TUMCT, init=c(2, rep(0.1,5),-10,rep(0.1,5),1), pl=T))
-
-out.RR.mod.penal <- pool.mixcure(obj=mixcure.all20.penal)
-
+# Pool the estimates from the completed data sets using Rubin's rules.
+as.data.frame(pool.mixcure(fit_ml))
+as.data.frame(pool.mixcure(fit_ple))
 }
 % Add one or more standard keywords, see file 'KEYWORDS' in the
 % R documentation directory (show via RShowDoc("KEYWORDS")):
