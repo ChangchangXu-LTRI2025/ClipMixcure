@@ -35,132 +35,109 @@ The main functions are:
 
 # Package data
 
-The package includes one multiply-imputation example dataset:
-
-- `ANNbcBMdat5_miss`
-
-This dataset contains missing values and is intended for use with `mice`.
+`Simdata_6var_miss` has missing values in three subtype indicators. The remaining covariates are two clinical factors and age. The outcome is observed follow-up time, and `CENS == 1` indicates an event.
 
 # Multiple imputation workflow
 
+The example imputes the subtype indicators with classification trees. It uses two imputations and two iterations to illustrate the workflow.
+
 ```{r}
 library(ClipMixcure)
-library(mice)
-library(survival)
 
-data(ANNbcBMdat5_miss)
+data(Simdata_6var_miss, package = "ClipMixcure")
+simdata <- transform(Simdata_6var_miss, age10 = (AGE - 55) / 10)
+simdata$AGE <- NULL
 
-imp20 <- mice(ANNbcBMdat5_miss, m = 20, maxit = 20, seed = 24415, print = FALSE)
-data20 <- complete(imp20, action = "long", include = TRUE)
-
-data20$TN <- factor(with(data20,
-  ifelse((Her2 == "1" & ER == 2 & PR == 2), "2", "1")
-))
-
-data20$LuminalA <- factor(with(data20,
-  ifelse((Her2 == "1" & (ER == 1 | PR == 1) & KI67 == 1), "2", "1")
-))
-
-data20$LuminalB <- factor(with(data20,
-  ifelse((Her2 == "1" & (ER == 1 | PR == 1) & KI67 == 2), "2", "1")
-))
-
-imp20sub <- as.mids(data20)
+# Use two imputations and two iterations to illustrate the workflow.
+method <- mice::make.method(simdata)
+method[c("Subtype_1", "Subtype_2", "Subtype_3")] <- "cart"
+imp <- mice::mice(simdata, method = method, m = 2, maxit = 2,
+                  seed = 24415, printFlag = FALSE)
 ```
 
 # Fitting across imputations
 
+All six covariates enter both the cure and latency components.
+
 ```{r}
-mixcure_all20 <- with(
-  data = imp20sub,
-  expr = mixcure.penal.mi(
-    Surv(Time, CENS == 1) ~ Her2 + LuminalA + TN + MENS0 + TUMCT,
-    init = c(2, rep(0.1, 5), -10, rep(0.1, 5), 1),
+fits_ml <- with(
+  imp,
+  mixcure.penal.mi(
+    survival::Surv(Time, CENS == 1) ~ Subtype_1 + Subtype_2 + Subtype_3 +
+      Clinical_factor_1 + Clinical_factor_2 + age10,
     pl = FALSE
   )
 )
 
-class(mixcure_all20)
-length(mixcure_all20$analyses)
+class(fits_ml)
+length(fits_ml$analyses)
 ```
 
 # CLIP inference
 
 ```{r}
-out_clip <- clip.mixcure(
-  obj = mixcure_all20,
-  pl = FALSE
-)
-
+out_clip <- clip.mixcure(fits_ml, variable = "cure.Subtype_11", pl = FALSE)
 out_clip
 ```
 
-Firth-type penalized estimation can be requested by setting `pl = TRUE` in both the fitting and CLIP steps.
+Set `pl = TRUE` in both steps to use Firth-type penalized likelihood.
 
 ```{r}
-mixcure_all20_penal <- with(
-  data = imp20sub,
-  expr = mixcure.penal.mi(
-    Surv(Time, CENS == 1) ~ Her2 + LuminalA + TN + MENS0 + TUMCT,
-    init = c(2, rep(0.1, 5), -10, rep(0.1, 5), 1),
+fits_ple <- with(
+  imp,
+  mixcure.penal.mi(
+    survival::Surv(Time, CENS == 1) ~ Subtype_1 + Subtype_2 + Subtype_3 +
+      Clinical_factor_1 + Clinical_factor_2 + age10,
     pl = TRUE
   )
 )
 
-out_clip_penal <- clip.mixcure(
-  obj = mixcure_all20_penal,
-  pl = TRUE
-)
+out_clip_ple <- clip.mixcure(fits_ple, variable = "cure.Subtype_11", pl = TRUE)
+out_clip_ple
 ```
 
 # Rubin-style pooling
 
 ```{r}
-pooled <- pool.mixcure(mixcure_all20)
-pooled
+as.data.frame(pool.mixcure(fits_ml))
 ```
 
 # Meta-layer adapter
 
-The `clipmixcure_fit()` adapter is used by `Mixcuref.Meta` to route engine-specific requests. It accepts an `mc_spec` object and engine-specific control arguments.
+`Mixcuref.Meta` uses `clipmixcure_fit()` to fit the model across imputations. The adapter also accepts a list containing the imputed data and the shared formula.
 
 ```{r}
-# spec is a model specification object created by Mixcuref.Meta
-# fit <- clipmixcure_fit(spec, control = list(
-#   method = "penal_mi",
-#   formula = Surv(Time, CENS == 1) ~ Her2 + LuminalA + TN + MENS0 + TUMCT,
-#   init = c(2, rep(0.1, 5), -10, rep(0.1, 5), 1),
-#   pl = FALSE
-# ))
+form <- survival::Surv(Time, CENS == 1) ~
+  Subtype_1 + Subtype_2 + Subtype_3 +
+  Clinical_factor_1 + Clinical_factor_2 + age10
+spec <- list(data = imp, formula = form)
+fits_meta <- clipmixcure_fit(spec, control = list(pl = FALSE))
 ```
 
 # Notes
 
-- `mixcure.penal.mi()` is intended to be used inside `with(mids, ...)`.
-- `clip.mixcure()` consumes the resulting `mira` object.
+- `mixcure.penal.mi()` fits one complete data set. Use `with(mids, ...)` to repeat the fit across imputations.
+- `clip.mixcure()` profiles coefficients from the resulting `mira` object.
 - CLIP intervals are especially useful when normal approximations are questionable.
-- Derived subtype variables such as `TN` and `LuminalA` should be created before converting back to a `mids` object with `as.mids()`.
 
 # Session information
 
 ```{r, eval=T, echo=F}
 pkgs <- c(
-#  "ClipMixcure",
+  "ClipMixcure",
+  "mixcuref",
   "mice",
-  "survival",
-  "splines",
-  "abind",
-  "R.utils"
+  "survival"
 )
 
 desc_field <- function(pkg, field) {
-  x <- tryCatch(utils::packageDescription(pkg, fields = field), error = function(e) NA)
+  x <- suppressWarnings(utils::packageDescription(pkg, fields = field))
   if (is.null(x) || is.na(x)) "" else x
 }
 
 pkg_table <- data.frame(
   Package = pkgs,
-  Version = sapply(pkgs, function(x) as.character(packageVersion(x))),
+  Version = sapply(pkgs, desc_field, field = "Version"),
   Built   = sapply(pkgs, desc_field, field = "Built"),
   Remote  = sapply(pkgs, desc_field, field = "RemoteSha"),
   row.names = NULL,

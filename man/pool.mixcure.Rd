@@ -53,25 +53,25 @@ Changchang Xu
 }
 \examples{
 data(Simdata_6var_miss, package = "ClipMixcure")
+simdata <- transform(Simdata_6var_miss, age10 = (AGE - 55) / 10)
+simdata$AGE <- NULL
 
-# Impute Subtype_1 for a model with one subtype indicator.
-simdata <- Simdata_6var_miss[c("Time", "CENS", "Subtype_1", "Clinical_factor_2")]
-imp <- mice::mice(simdata, m = 3, maxit = 5, seed = 24415, printFlag = FALSE)
+# Use two imputations and two iterations to illustrate the workflow.
+method <- mice::make.method(simdata)
+method[c("Subtype_1", "Subtype_2", "Subtype_3")] <- "cart"
+imp <- mice::mice(simdata, method = method, m = 2, maxit = 2,
+                  seed = 24415, printFlag = FALSE)
 
-fit_ml <- with(
+fits <- with(
   imp,
-  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
-                  pl = FALSE, latency_only = "Clinical_factor_2")
-)
-fit_ple <- with(
-  imp,
-  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
-                  pl = TRUE, latency_only = "Clinical_factor_2")
+  mixcure.penal.mi(
+    survival::Surv(Time, CENS == 1) ~ Subtype_1 + Subtype_2 + Subtype_3 +
+      Clinical_factor_1 + Clinical_factor_2 + age10,
+    pl = FALSE
+  )
 )
 
-# Pool the estimates from the completed data sets using Rubin's rules.
-as.data.frame(pool.mixcure(fit_ml))
-as.data.frame(pool.mixcure(fit_ple))
+as.data.frame(pool.mixcure(fits))
 }
 % Add one or more standard keywords, see file 'KEYWORDS' in the
 % R documentation directory (show via RShowDoc("KEYWORDS")):

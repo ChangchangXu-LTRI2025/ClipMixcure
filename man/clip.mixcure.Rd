@@ -14,17 +14,19 @@ clip.mixcure(obj = NULL, variable = NULL, pl = F,
 %- maybe also 'usage' for other objects documented here.
 \arguments{
   \item{obj}{
-The result of analysis of a mice (multiply imputed) object via with(data=, mixcure.penal.mi())
+A multiply imputed model fit from \code{with(mids, mixcure.penal.mi(...))}
+or \code{clipmixcure_fit()}.
 }
   \item{variable}{
-The coefficients for which confidence intervals are computed. For a
-component-specific fit, use names in the fitted object's \code{terms}, such
-as \code{"cure.age"} or \code{"surv.stageII"}. By default all retained
-regression coefficients are profiled.
+The coefficients for which confidence intervals are computed. For a fit with
+automatic starts or component assignments, use names in the fitted object's
+\code{terms}, such as \code{"cure.age10"} or \code{"surv.Subtype_11"}.
+By default all retained regression coefficients are profiled.
 }
   \item{pl}{
-Whether Firth-type penalized likelihood is used for profiling. If omitted
-for a component-specific fit, the setting is taken from that fit.
+Whether Firth-type penalized likelihood is used for profiling. For fits with
+automatic starts or component assignments, this defaults to the setting used
+for fitting.
 }
   \item{ci.level}{
 The two confidence levels for the endpoints of the confidence interval.
@@ -78,25 +80,26 @@ Changchang Xu
 }
 \examples{
 data(Simdata_6var_miss, package = "ClipMixcure")
+simdata <- transform(Simdata_6var_miss, age10 = (AGE - 55) / 10)
+simdata$AGE <- NULL
 
-# Impute Subtype_1 for a model with one subtype indicator.
-simdata <- Simdata_6var_miss[c("Time", "CENS", "Subtype_1", "Clinical_factor_2")]
-imp <- mice::mice(simdata, m = 3, maxit = 5, seed = 24415, printFlag = FALSE)
+# Use two imputations and two iterations to illustrate the workflow.
+method <- mice::make.method(simdata)
+method[c("Subtype_1", "Subtype_2", "Subtype_3")] <- "cart"
+imp <- mice::mice(simdata, method = method, m = 2, maxit = 2,
+                  seed = 24415, printFlag = FALSE)
 
-fit_ml <- with(
+fits <- with(
   imp,
-  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
-                  pl = FALSE, latency_only = "Clinical_factor_2")
-)
-fit_ple <- with(
-  imp,
-  mixcure.penal.mi(survival::Surv(Time, CENS == 1) ~ Subtype_1 + Clinical_factor_2,
-                  pl = TRUE, latency_only = "Clinical_factor_2")
+  mixcure.penal.mi(
+    survival::Surv(Time, CENS == 1) ~ Subtype_1 + Subtype_2 + Subtype_3 +
+      Clinical_factor_1 + Clinical_factor_2 + age10,
+    pl = TRUE
+  )
 )
 
-# Combine the profiles for the subtype coefficient in the cure component.
-clip.mixcure(fit_ml, variable = "cure.Subtype_11")
-clip.mixcure(fit_ple, variable = "cure.Subtype_11")
+# Combine the Firth-type penalized profiles for the cure coefficient.
+clip.mixcure(fits, variable = "cure.Subtype_11", pl = TRUE)
 }
 % Add one or more standard keywords, see file 'KEYWORDS' in the
 % R documentation directory (show via RShowDoc("KEYWORDS")):

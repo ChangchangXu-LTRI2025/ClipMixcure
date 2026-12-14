@@ -1,7 +1,7 @@
 \name{mixcure.clip.pdf}
 \alias{mixcure.clip.pdf}
 \title{
-Probability density calculation for mixture cure model for CLIP method
+Profile cumulative probability for mixture cure models
 }
 \description{
 Evaluates the signed likelihood-ratio cumulative distribution at a fixed
@@ -20,14 +20,15 @@ A shared right-censored \code{Surv()} formula.
   \item{data}{
   a data object in the form of dataframe.
   }
-  \item{pos}{Coefficient position. For component-specific fits, a retained
-  coefficient name such as \code{"cure.age"} can also be supplied.}
+  \item{pos}{Coefficient position. When the unrestricted fit is estimated
+  automatically or component assignments are supplied, a retained coefficient
+  name such as \code{"cure.age10"} can also be used.}
   \item{b}{Fixed value at which to evaluate the profile.}
   \item{beta}{Estimated coefficients and Weibull shape from the corresponding
-  unrestricted fit, in incidence, latency and shape order.}
-  \item{loglik}{Maximized log likelihood from that fit. For a
-  component-specific fit, the function fits the model if \code{beta} or
-  \code{loglik} is omitted.}
+  unrestricted fit, in incidence, latency and shape order. If supplied without
+  \code{loglik}, these are used as starting values for the unrestricted fit.}
+  \item{loglik}{Maximized log likelihood from that fit. The unrestricted model
+  is estimated automatically if \code{beta} or \code{loglik} is omitted.}
   \item{pl}{
   if TRUE, uses FT-PL; otherwise uses the usual likelihood for the model.
   }
@@ -61,14 +62,21 @@ Changchang Xu
 %% ~~objects to See Also as \code{\link{help}}, ~~~
 }
 \examples{
-##---- Should be DIRECTLY executable !! ----
-##-- ==>  Define data, use random,
-##--	or standard data sets, see data().
+data(Simdata_6var_miss, package = "ClipMixcure")
+simdata <- transform(Simdata_6var_miss, age10 = (AGE - 55) / 10)
+simdata$AGE <- NULL
 
-## The function is currently defined as
-function (x)
-{
-  }
+# Use two imputations and two iterations to illustrate the workflow.
+method <- mice::make.method(simdata)
+method[c("Subtype_1", "Subtype_2", "Subtype_3")] <- "cart"
+imp <- mice::mice(simdata, method = method, m = 2, maxit = 2,
+                  seed = 24415, printFlag = FALSE)
+
+form <- survival::Surv(Time, CENS == 1) ~
+  Subtype_1 + Subtype_2 + Subtype_3 +
+  Clinical_factor_1 + Clinical_factor_2 + age10
+completed <- mice::complete(imp, action = 1L)
+mixcure.clip.pdf(form, completed, pl = FALSE, pos = "cure.Subtype_11", b = 0)
 }
 % Add one or more standard keywords, see file 'KEYWORDS' in the
 % R documentation directory (show via RShowDoc("KEYWORDS")):

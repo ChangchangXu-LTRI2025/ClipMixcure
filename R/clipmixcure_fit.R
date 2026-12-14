@@ -4,6 +4,23 @@
 #' @param control Engine controls, including the shared survival formula,
 #'   init, pl, iterlim, cure_only, and latency_only.
 #' @return A mixture cure fit, or a mira object for multiply imputed data.
+#' @examples
+#' data(Simdata_6var_miss, package = "ClipMixcure")
+#' simdata <- transform(Simdata_6var_miss, age10 = (AGE - 55) / 10)
+#' simdata$AGE <- NULL
+#'
+#' # Use two imputations and two iterations to illustrate the workflow.
+#' method <- mice::make.method(simdata)
+#' method[c("Subtype_1", "Subtype_2", "Subtype_3")] <- "cart"
+#' imp <- mice::mice(simdata, method = method, m = 2, maxit = 2,
+#'                   seed = 24415, printFlag = FALSE)
+#'
+#' form <- survival::Surv(Time, CENS == 1) ~
+#'   Subtype_1 + Subtype_2 + Subtype_3 +
+#'   Clinical_factor_1 + Clinical_factor_2 + age10
+#' spec <- list(data = imp, formula = form)
+#' fits <- clipmixcure_fit(spec, control = list(pl = FALSE))
+#' length(fits$analyses)
 #' @export
 clipmixcure_fit <- function(spec, control = list()) {
   method <- control$method

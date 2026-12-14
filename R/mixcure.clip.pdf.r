@@ -15,7 +15,7 @@ mixcure.clip.pdf <- function (formula, data, pl, iterlim = 200, pos, b,
                               beta = NULL, loglik = NULL, cure_only = NULL,
                               latency_only = NULL)
 {
-  if (length(cure_only) || length(latency_only)) {
+  if (is.null(beta) || is.null(loglik) || length(cure_only) || length(latency_only)) {
     model <- mixcuref::mixcure_profile_model(formula, data, init = beta,
                                              cure_only = cure_only,
                                              latency_only = latency_only)

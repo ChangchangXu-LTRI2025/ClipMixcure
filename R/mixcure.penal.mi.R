@@ -10,11 +10,10 @@
 #' @noRd
 #' @export
 #'
-mixcure.penal.mi <- function(formula, data, init, pl, iterlim = 200,
+mixcure.penal.mi <- function(formula, data, init = NULL, pl, iterlim = 200,
                              cure_only = NULL, latency_only = NULL) {
-  if (length(cure_only) || length(latency_only)) {
+  if (is.null(init) || length(cure_only) || length(latency_only)) {
     if (missing(data)) data <- environment(formula)
-    if (missing(init)) init <- NULL
     return(clip_component_fit(formula, data, init, pl, iterlim, cure_only,
                               latency_only, match.call()))
   }
